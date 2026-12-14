@@ -2,7 +2,7 @@
 #include <array>
 
 #include "Data.h"
-#include "DecisionTreeSolver.h"
+#include "decision_tree_solver.h"
 
 int main()
 {
@@ -23,7 +23,7 @@ int main()
 
 //        std::cout << "number libraries: " << data.nr_libraries << std::endl;
 
-        DecisionTreeSolver solver(data);
+        decision_tree_solver solver(data);
         Result result = solver.get_best_allocation();
         std::cout << "The best result has score = " << result.total_score << std::endl << std::endl;
 

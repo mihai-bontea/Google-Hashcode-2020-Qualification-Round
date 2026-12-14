@@ -10,8 +10,8 @@ endif()
 
 add_executable(sol1 main.cpp
         Data.h
-        SimulationState.h
-        DecisionTreeSolver.h
+        simulation_state.h
+        decision_tree_solver.h
         library_urgency.h)
 
 target_compile_options(sol1 PRIVATE

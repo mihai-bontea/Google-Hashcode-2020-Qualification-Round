@@ -6,13 +6,13 @@
 #define EXPL_SPACE 100
 #define MAX_CANDIDATES 15
 
-#include "SimulationState.h"
+#include "simulation_state.h"
 #include "library_urgency.h"
 
-class DecisionTreeSolver
+class decision_tree_solver
 {
 public:
-    explicit DecisionTreeSolver(const Data& data)
+    explicit decision_tree_solver(const Data& data)
     : data(data)
     , state(data)
     , best_state(data)
@@ -44,7 +44,7 @@ public:
 
 private:
     const Data& data;
-    SimulationState state, best_state;
+    simulation_state state, best_state;
     std::vector<int> libs_id_order;
     std::vector<long long> best_score_at_depth; // Maybe remove
     std::vector<bool> is_library_worthless;

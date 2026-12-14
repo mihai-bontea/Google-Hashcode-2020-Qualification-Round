@@ -2,7 +2,7 @@
 #include "Data.h"
 #include <cstdint>
 
-class SimulationState
+class simulation_state
 {
 public:
     const Data& data;
@@ -13,7 +13,7 @@ public:
     std::vector<int> books_scanned_from_lib, chosen_libs_in_order;
     std::vector<bool> book_to_libs_scanned;
 
-    explicit SimulationState(const Data& data)
+    explicit simulation_state(const Data& data)
     : data(data)
     , total_score(0)
     , simulation_day(0)
@@ -24,9 +24,9 @@ public:
         chosen_libs_in_order.reserve(data.nr_libraries);
     }
 
-    SimulationState(const SimulationState&) = default;
+    simulation_state(const simulation_state&) = default;
 
-    SimulationState& operator=(const SimulationState& other)
+    simulation_state& operator=(const simulation_state& other)
     {
         if (this == &other)
             return *this;
