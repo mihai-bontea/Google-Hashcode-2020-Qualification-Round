@@ -1,0 +1,135 @@
+#pragma once
+#include "Data.h"
+#include <cstdint>
+
+struct SimulationState
+{
+    const Data& data;
+    long long total_score;
+    int simulation_day;
+
+    std::vector<std::uint8_t> scan_count;
+    std::vector<int> books_scanned_from_lib, chosen_libs_in_order;
+    std::vector<bool> book_to_libs_scanned;
+
+    explicit SimulationState(const Data& data)
+    : data(data)
+    , total_score(0)
+    , simulation_day(0)
+    , scan_count(data.nr_books, 0)
+    , books_scanned_from_lib(data.nr_libraries, 0)
+    , book_to_libs_scanned(data.book_to_libs.size() , false)
+    {
+        chosen_libs_in_order.reserve(data.nr_libraries);
+    }
+
+    SimulationState(const SimulationState&) = default;
+
+    SimulationState& operator=(const SimulationState& other)
+    {
+        if (this == &other)
+            return *this;
+
+        total_score = other.total_score;
+        simulation_day = other.simulation_day;
+
+        scan_count = other.scan_count;
+        books_scanned_from_lib = other.books_scanned_from_lib;
+        chosen_libs_in_order = other.chosen_libs_in_order;
+        book_to_libs_scanned = other.book_to_libs_scanned;
+
+        return *this;
+    }
+
+    [[nodiscard]]
+    inline bool is_book_scanned_in_lib(int lib_id, int book_id) const
+    {
+        const int offset = data.get_membership_offset(lib_id, book_id);
+        return offset != -1 && book_to_libs_scanned[offset];
+    }
+
+    [[nodiscard]]
+    inline bool is_book_scanned_in_lib(int offset) const
+    {
+        return book_to_libs_scanned[offset];
+    }
+
+    [[nodiscard]]
+    inline bool is_book_scanned_anywhere(int book_id) const
+    {
+        return scan_count[book_id];
+    }
+
+    void scan_book(int lib_id, int book_id)
+    {
+        books_scanned_from_lib[lib_id]++;
+
+        const int offset = data.get_membership_offset(lib_id, book_id);
+        assert(!book_to_libs_scanned[offset] && "intra-library duplicate - invariant violated");
+
+        // book_id is now marked as scanned as part of lib_id
+        book_to_libs_scanned[offset] = true;
+
+        // Update score for the first scan of a book
+        if (scan_count[book_id]++ == 0)
+            total_score += data.score_per_book[book_id];
+    }
+
+    void unscan_book(int lib_id, int book_id)
+    {
+        books_scanned_from_lib[lib_id]--;
+
+        const int offset = data.get_membership_offset(lib_id, book_id);
+        assert(book_to_libs_scanned[offset] && "unscanning a book this library didn't scan");
+
+        // book_id is no longer scanned as part of lib_id
+        book_to_libs_scanned[offset] = false;
+
+        // Losing the last copy removes the book's score contribution
+        if (--scan_count[book_id] == 0)
+            total_score -= data.score_per_book[book_id];
+    }
+
+    void unscan_library(int lib_id)
+    {
+        // pop_back is good enough as the libraries are always removed in order
+        chosen_libs_in_order.pop_back();
+
+        const Library& lib = data.library_info[lib_id];
+        for (int book_id : lib.books_by_adjusted_score)
+            if (scan_count[book_id] && is_book_scanned_in_lib(lib_id, book_id))
+            {
+                unscan_book(lib_id, book_id);
+
+                if (!books_scanned_from_lib[lib_id])
+                    break;
+            }
+
+        // Roll back simulation time
+        simulation_day -= lib.signup_cost;
+    }
+
+    void pick_books_from_lib_adjusted(int lib_id, int books_to_pick)
+    {
+        // Keep track of the chosen libraries in order (needed to construct the output)
+        chosen_libs_in_order.push_back(lib_id);
+
+        int books_picked = 0;
+
+        const Library& lib = data.library_info[lib_id];
+        for (int book_id : lib.books_by_adjusted_score)
+            if (!is_book_scanned_anywhere(book_id))
+            {
+                scan_book(lib_id, book_id);
+
+                // Reached limit
+                if (++books_picked == books_to_pick)
+                    break;
+            }
+        if (books_picked != books_to_pick)
+            std::cout << "We could've selected more here!\n";
+
+        // Advance simulation time
+        simulation_day += lib.signup_cost;
+    }
+};
