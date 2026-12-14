@@ -61,6 +61,41 @@ public:
         return scan_count[book_id];
     }
 
+    // Based on the current simulation time, returns the numbers of books that can be scanned from a given library
+    [[nodiscard]]
+    int get_books_to_pick(int lib_id) const
+    {
+        const Library& lib = data.library_info[lib_id];
+        const long long scan_days = static_cast<long long>(data.total_days) - simulation_day - lib.signup_cost;
+        const long long capacity = std::max(0LL, scan_days) * lib.books_per_day;
+        return static_cast<int>(std::min<long long>(capacity, lib.books_by_adjusted_score.size()));
+    }
+
+    // Based on the current simulation time and books scanned thus far, returns the maximum score gain
+    // that can be obtained from this library
+    [[nodiscard]]
+    int get_raw_score_gain_from_lib(int lib_id) const
+    {
+        const int nr_books_to_pick = get_books_to_pick(lib_id);
+        // There's no time left in the simulation to scan any book from this library
+        if (!nr_books_to_pick)
+            return 0;
+
+        const Library& lib = data.library_info[lib_id];
+
+        int scanned_from_lib = 0;
+        long long score_gained = 0;
+        for (int book_id: lib.books_by_raw_score)
+            if (!is_book_scanned_anywhere(book_id))
+            {
+                score_gained += data.score_per_book[book_id];
+
+                if (++scanned_from_lib == nr_books_to_pick)
+                    break;
+            }
+        return score_gained;
+    }
+
     void scan_book(int lib_id, int book_id)
     {
         books_scanned_from_lib[lib_id]++;
@@ -110,8 +145,10 @@ public:
         simulation_day -= lib.signup_cost;
     }
 
-    void pick_books_from_lib_adjusted(int lib_id, int books_to_pick)
+    void pick_books_from_lib_adjusted(int lib_id)
     {
+        const int nr_books_to_pick = get_books_to_pick(lib_id);
+
         // Keep track of the chosen libraries in order (needed to construct the output)
         chosen_libs_in_order.push_back(lib_id);
 
@@ -124,13 +161,13 @@ public:
                 scan_book(lib_id, book_id);
 
                 // Reached limit
-                if (++books_picked == books_to_pick)
+                if (++books_picked == nr_books_to_pick)
                     break;
             }
         // There weren't enough unique books to scan until capacity
         // => scan some more rare yet already scanned books
-        if (books_picked != books_to_pick)
-            pick_duplicated_books_from_lib(lib_id, books_to_pick - books_picked);
+        if (books_picked != nr_books_to_pick)
+            pick_duplicated_books_from_lib(lib_id, nr_books_to_pick - books_picked);
 
         // Advance simulation time
         simulation_day += lib.signup_cost;

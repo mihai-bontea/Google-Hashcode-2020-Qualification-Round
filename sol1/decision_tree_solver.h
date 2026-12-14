@@ -87,8 +87,7 @@ private:
             const int lib_id = candidate_buffer[rank];
 
             // Proceed with this library
-            const int nr_books_to_pick = get_books_to_pick(lib_id);
-            state.pick_books_from_lib_adjusted(lib_id, nr_books_to_pick);
+            state.pick_books_from_lib_adjusted(lib_id);
 
             // Update best state if current state is an improvement
             if (state.total_score > best_state.total_score)
@@ -130,8 +129,7 @@ private:
             if (state.books_scanned_from_lib[lib_id] || is_dead[lib_id])
                 continue;
 
-            const int nr_books_to_pick = get_books_to_pick(lib_id);
-            const long long gain = nr_books_to_pick ? get_raw_score_gain_from_lib(lib_id, nr_books_to_pick) : 0;
+            const long long gain = state.get_raw_score_gain_from_lib(lib_id);
 
             // No time left or only duplicates: worthless for the whole subtree, undone by the trail
             if (gain == 0)
@@ -168,33 +166,5 @@ private:
         const auto now = std::chrono::steady_clock::now();
         auto elapsed = duration_cast<std::chrono::minutes>(now - start_time);
         return elapsed.count() >= 5;
-    }
-
-    [[nodiscard]]
-    int get_raw_score_gain_from_lib(int lib_id, int nr_books_to_pick) const
-    {
-        const Library& lib = data.library_info[lib_id];
-
-        int scanned_from_lib = 0;
-        long long score_gained = 0;
-        for (int book_id: lib.books_by_raw_score)
-            if (!state.is_book_scanned_anywhere(book_id))
-            {
-                score_gained += data.score_per_book[book_id];
-
-                if (++scanned_from_lib == nr_books_to_pick)
-                    break;
-            }
-        return score_gained;
-    }
-
-    // Based on the current simulation time, returns the numbers of books that can be scanned from a given library
-    [[nodiscard]]
-    int get_books_to_pick(int lib_id) const
-    {
-        const Library& lib = data.library_info[lib_id];
-        const long long scan_days = static_cast<long long>(data.total_days) - state.simulation_day - lib.signup_cost;
-        const long long capacity = std::max(0LL, scan_days) * lib.books_per_day;
-        return static_cast<int>(std::min<long long>(capacity, lib.books_by_adjusted_score.size()));
     }
 };
