@@ -2,8 +2,9 @@
 #include "Data.h"
 #include <cstdint>
 
-struct SimulationState
+class SimulationState
 {
+public:
     const Data& data;
     long long total_score;
     int simulation_day;
@@ -126,10 +127,28 @@ struct SimulationState
                 if (++books_picked == books_to_pick)
                     break;
             }
+        // There weren't enough unique books to scan until capacity
+        // => scan some more rare yet already scanned books
         if (books_picked != books_to_pick)
-            std::cout << "We could've selected more here!\n";
+            pick_duplicated_books_from_lib(lib_id, books_to_pick - books_picked);
 
         // Advance simulation time
         simulation_day += lib.signup_cost;
+    }
+private:
+    void pick_duplicated_books_from_lib(int lib_id, int books_to_pick)
+    {
+        int books_picked = 0;
+
+        const Library& lib = data.library_info[lib_id];
+        for (int book_id : lib.books_by_adjusted_score)
+            if (!is_book_scanned_in_lib(lib_id, book_id))
+            {
+                scan_book(lib_id, book_id);
+
+                // Reached limit
+                if (++books_picked == books_to_pick)
+                    break;
+            }
     }
 };
