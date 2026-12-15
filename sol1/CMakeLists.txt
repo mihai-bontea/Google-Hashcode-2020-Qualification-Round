@@ -12,7 +12,8 @@ add_executable(sol1 main.cpp
         Data.h
         simulation_state.h
         decision_tree_solver.h
-        library_urgency.h)
+        library_urgency.h
+        hill_climber.h)
 
 target_compile_options(sol1 PRIVATE
         -Wall -Wextra

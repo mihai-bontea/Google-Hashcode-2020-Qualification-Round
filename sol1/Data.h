@@ -10,9 +10,8 @@
 
 struct Result
 {
-    long long total_score;
     std::vector<int> libs_in_order;
-    std::vector<bool> book_to_libs_scanned;
+    std::vector<std::vector<int>> books_scanned_in_lib;
 };
 
 struct Library
@@ -147,12 +146,6 @@ struct Data
         sort_libraries_by_score();
     }
 
-    void write_to_file(const std::string filename, const Result& result)
-    {
-        std::ofstream fout(filename);
-
-    }
-
     [[nodiscard]]
     int get_membership_offset(int lib_id, int book_id) const
     {
@@ -166,5 +159,18 @@ struct Data
             return -1;
 
         return int(it - book_to_libs.begin());
+    }
+
+    static void write_to_file(const std::string& filename, const Result& result)
+    {
+        std::ofstream fout(filename);
+        fout << result.libs_in_order.size() << '\n';
+        for (int lib_id : result.libs_in_order)
+        {
+            fout << lib_id << " " << result.books_scanned_in_lib[lib_id].size() << '\n';
+            for (int book_id : result.books_scanned_in_lib[lib_id])
+                fout << book_id << " ";
+            fout << '\n';
+        }
     }
 };

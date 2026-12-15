@@ -172,6 +172,19 @@ public:
         // Advance simulation time
         simulation_day += lib.signup_cost;
     }
+
+    [[nodiscard]]
+    Result to_result() const
+    {
+        std::vector<std::vector<int>> books_scanned_in_lib(data.nr_libraries);
+        for (int book_id = 0; book_id < data.nr_books; ++book_id)
+            for (int lib_id : data.libraries_with_book(book_id))
+                if (is_book_scanned_in_lib(lib_id, book_id))
+                    books_scanned_in_lib[lib_id].push_back(book_id);
+
+        return {chosen_libs_in_order, books_scanned_in_lib};
+    }
+
 private:
     void pick_duplicated_books_from_lib(int lib_id, int books_to_pick)
     {
