@@ -22,3 +22,9 @@ target_compile_options(sol1 PRIVATE
         $<$<CONFIG:RelWithDebInfo>:-O2 -march=native -g>)
 
 target_link_options(sol1 PRIVATE -Wl,--stack,16777216)
+
+find_package(OpenMP REQUIRED)
+
+target_compile_options(sol1 PRIVATE -fopenmp)
+target_link_options(sol1 PRIVATE -fopenmp)
+target_link_libraries(sol1 PRIVATE OpenMP::OpenMP_CXX)

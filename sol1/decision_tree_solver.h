@@ -12,13 +12,14 @@
 class decision_tree_solver
 {
 public:
-    explicit decision_tree_solver(const Data& data)
+    explicit decision_tree_solver(const Data& data, int max_duration_minutes)
     : data(data)
     , state(data)
     , best_state(data)
     , libs_id_order(data.nr_libraries)
     , best_score_at_depth(data.nr_libraries + 1, 0)
     , start_time(std::chrono::steady_clock::now())
+    , max_duration_minutes(max_duration_minutes)
     , is_dead(data.nr_libraries, 0)
     {
         dead_trail.reserve(data.nr_libraries);
@@ -35,11 +36,12 @@ public:
         });
     }
 
-    Result get_best_allocation()
+    simulation_state get_best_allocation()
     {
         for (int max_discrepancies = 0; !is_timer_expired(); ++max_discrepancies)
             search(0, max_discrepancies);
-        return {best_state.total_score, best_state.chosen_libs_in_order, best_state.book_to_libs_scanned};
+//        return {best_state.total_score, best_state.chosen_libs_in_order, best_state.book_to_libs_scanned};
+        return best_state;
     }
 
 private:
@@ -50,7 +52,9 @@ private:
     std::vector<bool> is_library_worthless;
 
     Result final_result;
+
     const std::chrono::steady_clock::time_point start_time;
+    int max_duration_minutes;
 
     // If a library no longer produces a score gain, mark it as dead
     std::vector<char> is_dead;
@@ -165,6 +169,6 @@ private:
     {
         const auto now = std::chrono::steady_clock::now();
         auto elapsed = duration_cast<std::chrono::minutes>(now - start_time);
-        return elapsed.count() >= 5;
+        return elapsed.count() >= max_duration_minutes;
     }
 };
