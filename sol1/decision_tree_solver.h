@@ -3,8 +3,8 @@
 #include <array>
 #include <chrono>
 
-#define EXPL_SPACE 100
-#define MAX_CANDIDATES 15
+#define EXPL_SPACE 600
+#define MAX_CANDIDATES 25
 
 #include "simulation_state.h"
 #include "library_urgency.h"
@@ -38,9 +38,8 @@ public:
 
     simulation_state get_best_allocation()
     {
-        for (int max_discrepancies = 0; !is_timer_expired(); ++max_discrepancies)
+        for (int max_discrepancies = 0; !is_timer_expired(); max_discrepancies += 5)
             search(0, max_discrepancies);
-//        return {best_state.total_score, best_state.chosen_libs_in_order, best_state.book_to_libs_scanned};
         return best_state;
     }
 
