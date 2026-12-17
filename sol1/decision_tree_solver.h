@@ -82,7 +82,7 @@ private:
         TrailGuard guard{is_dead, dead_trail, dead_trail.size()};
 
         std::array<int, MAX_CANDIDATES> candidate_buffer;
-        const int count = fill_top_candidates(candidate_buffer);
+        const int count = fill_top_candidates_parallel(candidate_buffer);
 
         for (int rank = 0; rank < count && rank <= discrepancies_left; ++rank)
         {
@@ -147,6 +147,73 @@ private:
             pool_density[pool_size] = static_cast<double>(gain) / std::max(1, data.library_info[lib_id].signup_cost);
             if (++pool_size == EXPL_SPACE)
                 break;
+        }
+
+        // 2. Take the top MAX_CANDIDATES by marginal density
+        const int count = std::min(pool_size, MAX_CANDIDATES);
+        std::partial_sort(pool_order.begin(), pool_order.begin() + count, pool_order.begin() + pool_size,
+                          [&](int lhs, int rhs) {
+                              if (pool_density[lhs] != pool_density[rhs])
+                                  return pool_density[lhs] > pool_density[rhs];
+                              return lhs < rhs;   // tie -> earlier in urgency order
+                          });
+
+        for (int i = 0; i < count; ++i)
+            candidate_buffer[i] = pool_ids[pool_order[i]];
+
+        return count;
+    }
+
+    static constexpr int MIN_CHUNK = 64;
+
+    [[nodiscard]]
+    int fill_top_candidates_parallel(std::array<int, MAX_CANDIDATES>& candidate_buffer)
+    {
+        std::array<int, EXPL_SPACE> pool_ids, pool_order;
+        std::array<double, EXPL_SPACE> pool_density;
+        std::array<int, EXPL_SPACE> chunk_ids;
+        std::array<long long, EXPL_SPACE> chunk_gains;
+
+        int pool_size = 0;
+        std::size_t next = 0;
+        const std::size_t nr_libs = libs_id_order.size();
+
+        // 1. Fill the pool chunk by chunk, keeping the urgency order
+        while (pool_size < EXPL_SPACE && next < nr_libs)
+        {
+            // 1a. Gather the next live libraries
+            const int target = std::min(EXPL_SPACE, std::max(EXPL_SPACE - pool_size, MIN_CHUNK));
+            int chunk_size = 0;
+            while (chunk_size < target && next < nr_libs)
+            {
+                const int lib_id = libs_id_order[next++];
+                if (!state.books_scanned_from_lib[lib_id] && !is_dead[lib_id])
+                    chunk_ids[chunk_size++] = lib_id;
+            }
+
+            // 1b. Compute their gains in parallel: read-only on state
+            #pragma omp parallel for schedule(dynamic, 4) if(chunk_size >= 32)
+            for (int i = 0; i < chunk_size; ++i)
+                chunk_gains[i] = state.get_raw_score_gain_from_lib(chunk_ids[i]);
+
+            // 1c. Merge in urgency order
+            for (int i = 0; i < chunk_size; ++i)
+            {
+                const int lib_id = chunk_ids[i];
+                if (chunk_gains[i] == 0)
+                {
+                    is_dead[lib_id] = 1;
+                    dead_trail.push_back(lib_id);
+                    continue;
+                }
+                if (pool_size == EXPL_SPACE)
+                    continue;   // pool full: the rest of the chunk is only checked for dead libraries
+
+                pool_ids[pool_size] = lib_id;
+                pool_order[pool_size] = pool_size;
+                pool_density[pool_size] = static_cast<double>(chunk_gains[i]) / std::max(1, data.library_info[lib_id].signup_cost);
+                ++pool_size;
+            }
         }
 
         // 2. Take the top MAX_CANDIDATES by marginal density
