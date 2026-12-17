@@ -1,6 +1,21 @@
+import json
+
 solutions = ["sol1"]
 input_files = ["a_example", "b_read_on", "c_incunabula",
                "d_tough_choices", "e_so_many_books", "f_libraries_of_the_world"]
+scoreboard_file = "hashcode_2020_qualification_round_scoreboard.json"
+
+
+def read_scoreboard(filename):
+    with open(filename, 'r', encoding='utf-8') as fin:
+        return [team["score"] for team in json.load(fin)["scoreboard"]]
+
+
+def get_rank_and_percentile(total_score, scoreboard_scores):
+    # Teams with an equal score share the rank
+    rank = sum(1 for score in scoreboard_scores if score > total_score) + 1
+    percentile = 100 * rank / len(scoreboard_scores)
+    return rank, percentile
 
 
 class LibraryInfo:
@@ -34,8 +49,12 @@ def read_solution_file(filename):
     return nr_libs_signed_up, lib_to_books
 
 
+scoreboard_scores = read_scoreboard(scoreboard_file)
+
 for solution in solutions:
     print(f"For {solution} we got:")
+    total_score = 0
+    missing_files = 0
     for input_file in input_files:
         full_input_path = f"input_files/{input_file}.txt"
         nr_books, nr_libraries, total_days, score_per_book, libraries = read_input_file(full_input_path)
@@ -72,9 +91,19 @@ for solution in solutions:
 
             # A book scanned multiple times only counts once
             score = sum(score_per_book[book_id] for book_id in scanned_books)
+            total_score += score
 
             print(f"--->For {input_file} we obtained score = {score:,}, books_shipped = {books_shipped:,}, "
                   f"unique_books = {len(scanned_books):,}.\n")
 
         except FileNotFoundError:
             print(f"Error: File '{full_solution_path}' not found.")
+            missing_files += 1
+
+    # Compare the total against the original qualification round scoreboard
+    rank, percentile = get_rank_and_percentile(total_score, scoreboard_scores)
+    print(f"Total score for {solution} = {total_score:,}")
+    print(f"Scoreboard rank = {rank:,} / {len(scoreboard_scores):,} (top {percentile:.2f}%)")
+    if missing_files:
+        print(f"Warning: {missing_files} solution file(s) missing, the total is incomplete.")
+    print()
